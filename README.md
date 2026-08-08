@@ -15,6 +15,8 @@ Static site — no build step, nothing to install. Three.js is vendored.
 | `R` / `F` | Lift / drop |
 | `Shift` | Boost |
 | `E` | Engage — autopilot flies you to the locked film |
+| Click / `Enter` | Select the locked film → confirm prompt |
+| `Y` / `N` | Yes, play / No, keep flying |
 | `Tab` | Next film |
 | `H` | Return to origin |
 | `Q` / `Esc` | Stop playback |
@@ -30,20 +32,20 @@ Two ways to lock a film:
 
 The lock is *sticky*: several sheets sit inside the proximity radius at once, so
 the incumbent holds the lock unless a challenger clearly beats it. Without that
-hysteresis the lock oscillates between neighbours and the dwell never completes.
+hysteresis the lock oscillates between neighbours.
 
-Once locked **inside the proximity radius**, a 3-second dwell starts — the ring
-around the reticle fills as a buffer indicator. Hold position and the film
-auto-plays in place: the sheet hides and a YouTube player takes its exact
-projected footprint. Drifting out of range decays the dwell rather than
-resetting it, so a momentary wobble doesn't throw away progress.
+Locking only highlights — **it never starts anything**. To watch, click (or press
+`Enter`) and a prompt appears with the thumbnail, title and metadata, asking
+whether to play. `Y` plays, `N` returns you to flight. Only on yes does the
+player get created and the video start loading.
 
-Playback stops on `Q`, `Esc`, `H`, or any thrust input. Locking at range (outside
-the radius) shows the info panel but will not auto-play — the panel says
-`MOVE CLOSER TO PLAY`.
+**Nothing preloads.** No iframe, no video request, no buffering happens until
+the user explicitly consents. This is deliberate — an earlier build auto-played
+after a 3-second dwell, which meant videos loading constantly as you flew past
+and a badly stuttering scene.
 
-Nothing auto-plays until you dismiss the intro gate, and spawn sits deliberately
-outside the lock radius.
+When playing, the sheet hides and a YouTube player takes its exact projected
+footprint. Playback stops on `Q`, `Esc`, `H`, or any thrust input.
 
 ## Rendering
 
@@ -58,6 +60,22 @@ Custom postprocessing chain, no external passes:
 Sheets are curved via a vertex shader (parabolic curl plus a vertical S-wave) and
 resolve from flat grey to full colour as they take focus. Alpha is preserved
 through the chain so the blurred colour wash behind the canvas still reads.
+
+### Performance budget
+
+The scene is 76 textured sheets plus four fullscreen passes, so the cost adds up
+fast. Current settings, and why:
+
+| Setting | Value | Reason |
+| --- | --- | --- |
+| Thumbnail long edge | 640px | 1280px across 76 sheets is ~280MB of VRAM once mipmapped, for detail no sheet is large enough to show |
+| Pixel ratio cap | 1.5 | four fullscreen passes at dpr 2 is ~4x the fill of dpr 1 |
+| Plane segments | 16×16 | 34×34 quadrupled triangles for no visible change to the curl |
+| Bloom resolution | quarter | it's a wide blur; nobody can tell |
+| Anisotropy | 4 | 16 is free-looking but is not free |
+
+An FPS readout sits in the bottom-right telemetry. If it's low on your machine,
+the pixel-ratio cap and bloom resolution are the two knobs worth turning first.
 
 ## Structure
 
