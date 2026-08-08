@@ -3,112 +3,138 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1" />
-<title>Harrison Saito — Helix Flight</title>
+<title>Return to Self — Content Library</title>
 <style>
   :root{
-    --ink:#f2f2ef;
-    --dim:rgba(242,242,239,.40);
-    --dimmer:rgba(242,242,239,.22);
+    --ink:#f4f4f1;
+    --dim:rgba(244,244,241,.42);
+    --dimmer:rgba(244,244,241,.20);
     --acc:#ffb347;
     --mono: ui-monospace, "SF Mono", "JetBrains Mono", "Roboto Mono", Menlo, Consolas, monospace;
   }
   *{margin:0;padding:0;box-sizing:border-box}
-  html,body{height:100%;overflow:hidden}
+  html,body{height:100%;overflow:hidden;background:#0e0f10}
   body{
-    background:#141516;color:var(--ink);
-    font-family:var(--mono);font-size:11px;letter-spacing:.06em;
-    -webkit-font-smoothing:antialiased;cursor:default;
+    color:var(--ink);font-family:var(--mono);font-size:11px;letter-spacing:.06em;
+    -webkit-font-smoothing:antialiased;
   }
 
   .wash{position:fixed;inset:-30%;z-index:0;pointer-events:none}
   .wash div{
     position:absolute;inset:0;background-size:cover;background-position:center;
-    filter:blur(170px) saturate(1.7) brightness(.42);
+    filter:blur(170px) saturate(1.75) brightness(.44);
     opacity:0;transition:opacity 1.2s ease;transform:scale(1.25);will-change:opacity;
   }
   .scrim{
     position:fixed;inset:0;z-index:0;pointer-events:none;
     background:
-      radial-gradient(120% 90% at 50% 45%, rgba(12,13,14,.20) 0%, rgba(12,13,14,.66) 68%, rgba(12,13,14,.90) 100%),
-      linear-gradient(180deg, rgba(12,13,14,.45) 0%, rgba(12,13,14,.10) 42%, rgba(12,13,14,.60) 100%);
+      radial-gradient(120% 90% at 50% 45%, rgba(11,12,13,.18) 0%, rgba(11,12,13,.66) 68%, rgba(11,12,13,.92) 100%),
+      linear-gradient(180deg, rgba(11,12,13,.46) 0%, rgba(11,12,13,.08) 42%, rgba(11,12,13,.62) 100%);
   }
   canvas#gl{position:fixed;inset:0;z-index:1;display:block}
-  .grain{position:fixed;inset:0;z-index:6;pointer-events:none;opacity:.14;background-image:var(--grain)}
+
+  /* player sits above the canvas, below the HUD */
+  #player{
+    position:fixed;z-index:3;border:0;opacity:0;pointer-events:none;
+    transition:opacity .45s ease;background:#000;
+    box-shadow:0 0 0 1px rgba(255,179,71,.5), 0 30px 90px rgba(0,0,0,.65);
+  }
+  #player.on{opacity:1;pointer-events:auto}
+
+  /* in-shader work stays in the shader; these two are cheap full-frame DOM layers */
+  .vig{
+    position:fixed;inset:0;z-index:4;pointer-events:none;
+    background:radial-gradient(115% 85% at 50% 50%, transparent 42%, rgba(6,7,8,.42) 78%, rgba(6,7,8,.80) 100%);
+  }
+  .grain{position:fixed;inset:-50%;z-index:4;pointer-events:none;opacity:.13;background-image:var(--grain)}
 
   .hud{position:fixed;inset:0;z-index:5;pointer-events:none}
   .hud .clickable{pointer-events:auto}
-
-  /* ---- corner blocks ---- */
   .tl{position:absolute;top:16px;left:18px;line-height:1.5}
   .tc{position:absolute;top:16px;left:50%;transform:translateX(-50%);text-align:center;line-height:1.5;color:var(--dim)}
   .tr{position:absolute;top:16px;right:18px;text-align:right;line-height:1.5}
-  .br{position:absolute;bottom:16px;right:18px;text-align:right;line-height:1.6;color:var(--dim)}
   .bl{position:absolute;bottom:16px;left:18px;line-height:1.6;color:var(--dim)}
+  .brr{position:absolute;bottom:16px;right:18px;text-align:right;line-height:1.6;color:var(--dim)}
   .key{color:var(--ink)}
 
-  /* ---- reticle ---- */
+  /* ---- reticle + buffer ring ---- */
+  .retwrap{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:150px;height:150px}
   .ret{
-    position:absolute;top:50%;left:50%;width:46px;height:46px;
-    transform:translate(-50%,-50%);transition:width .18s ease,height .18s ease,opacity .2s;
-    opacity:.55;
+    position:absolute;top:50%;left:50%;width:44px;height:44px;transform:translate(-50%,-50%);
+    transition:width .2s cubic-bezier(.22,1,.36,1),height .2s cubic-bezier(.22,1,.36,1),opacity .2s;opacity:.5;
   }
-  .ret.lock{width:88px;height:88px;opacity:1}
-  .ret i{position:absolute;background:var(--ink);transition:background .18s}
+  .ret.near{width:70px;height:70px;opacity:.8}
+  .ret.lock{width:96px;height:96px;opacity:1}
+  .ret i{position:absolute;background:var(--ink);transition:background .2s}
   .ret.lock i{background:var(--acc)}
-  /* four corner ticks */
-  .ret i:nth-child(1){top:0;left:0;width:11px;height:1px}
-  .ret i:nth-child(2){top:0;left:0;width:1px;height:11px}
-  .ret i:nth-child(3){top:0;right:0;width:11px;height:1px}
-  .ret i:nth-child(4){top:0;right:0;width:1px;height:11px}
-  .ret i:nth-child(5){bottom:0;left:0;width:11px;height:1px}
-  .ret i:nth-child(6){bottom:0;left:0;width:1px;height:11px}
-  .ret i:nth-child(7){bottom:0;right:0;width:11px;height:1px}
-  .ret i:nth-child(8){bottom:0;right:0;width:1px;height:11px}
-  .dot{
-    position:absolute;top:50%;left:50%;width:3px;height:3px;margin:-1.5px 0 0 -1.5px;
-    background:var(--ink);opacity:.8;transition:background .18s
-  }
-  .ret.lock + .dot{background:var(--acc)}
+  .ret i:nth-child(1){top:0;left:0;width:12px;height:1px}
+  .ret i:nth-child(2){top:0;left:0;width:1px;height:12px}
+  .ret i:nth-child(3){top:0;right:0;width:12px;height:1px}
+  .ret i:nth-child(4){top:0;right:0;width:1px;height:12px}
+  .ret i:nth-child(5){bottom:0;left:0;width:12px;height:1px}
+  .ret i:nth-child(6){bottom:0;left:0;width:1px;height:12px}
+  .ret i:nth-child(7){bottom:0;right:0;width:12px;height:1px}
+  .ret i:nth-child(8){bottom:0;right:0;width:1px;height:12px}
+  .dot{position:absolute;top:50%;left:50%;width:3px;height:3px;margin:-1.5px 0 0 -1.5px;background:var(--ink);opacity:.75}
+  svg.ring{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%) rotate(-90deg);opacity:0;transition:opacity .25s}
+  svg.ring.on{opacity:1}
+  svg.ring circle{fill:none;stroke-width:1.5;stroke-linecap:round}
+  svg.ring .trk{stroke:rgba(244,244,241,.13)}
+  svg.ring .bar{stroke:var(--acc);transition:stroke-dashoffset .08s linear}
 
-  .tgt{
-    position:absolute;top:calc(50% + 62px);left:50%;transform:translateX(-50%);
-    text-align:center;white-space:nowrap;opacity:0;transition:opacity .25s ease;
+  .buf{
+    position:absolute;top:calc(50% + 86px);left:50%;transform:translateX(-50%);
+    color:var(--acc);opacity:0;transition:opacity .25s;white-space:nowrap
   }
-  .tgt.on{opacity:1}
-  .tgt .name{color:var(--acc);font-size:12px}
-  .tgt .sub{color:var(--dim);margin-top:5px}
-  .tgt .go{color:var(--ink);margin-top:7px}
+  .buf.on{opacity:1}
 
-  /* ---- film index ---- */
+  /* ---- left index ---- */
   .index{
     position:absolute;top:50%;left:18px;transform:translateY(-50%);
-    /* explicit width: .inner is absolutely positioned, so the parent would
-       otherwise collapse to 0 and overflow:hidden would clip the whole list */
-    width:330px;height:58vh;overflow:hidden;
-    -webkit-mask-image:linear-gradient(180deg,transparent,#000 16%,#000 84%,transparent);
-            mask-image:linear-gradient(180deg,transparent,#000 16%,#000 84%,transparent);
+    /* explicit width: .inner is absolute, so the parent would collapse to 0
+       and overflow:hidden would clip the entire list */
+    width:320px;height:56vh;overflow:hidden;
+    -webkit-mask-image:linear-gradient(180deg,transparent,#000 15%,#000 85%,transparent);
+            mask-image:linear-gradient(180deg,transparent,#000 15%,#000 85%,transparent);
+    text-shadow:0 1px 6px rgba(9,10,11,.9), 0 0 18px rgba(9,10,11,.7);
   }
-  .index .inner{position:absolute;top:50%;left:0;transition:transform .38s cubic-bezier(.22,1,.36,1)}
-  .index .it{height:17px;line-height:17px}
-  .index .it{color:var(--dimmer);white-space:nowrap;cursor:pointer;transition:color .2s}
+  .index .inner{position:absolute;top:50%;left:0;transition:transform .4s cubic-bezier(.22,1,.36,1)}
+  .index .it{height:17px;line-height:17px;color:var(--dimmer);white-space:nowrap;cursor:pointer;transition:color .2s}
   .index .it:hover{color:var(--dim)}
   .index .it.cur{color:var(--acc)}
-  .index .it .n{display:inline-block;width:22px}
+  .index .it .n{display:inline-block;width:26px}
 
-  /* ---- intro gate ---- */
+  /* ---- right info panel ---- */
+  .info{
+    position:absolute;top:50%;right:0;transform:translateY(-50%) translateX(14px);
+    width:352px;padding:22px 18px 22px 44px;text-align:right;opacity:0;
+    /* scrim: the panel sits over imagery, so it needs its own ground to stay legible */
+    background:linear-gradient(to left, rgba(11,12,13,.86) 0%, rgba(11,12,13,.62) 55%, transparent 100%);
+    transition:opacity .4s ease,transform .4s cubic-bezier(.22,1,.36,1);
+  }
+  .info.on{opacity:1;transform:translateY(-50%) translateX(0)}
+  .info .slot{color:var(--acc);letter-spacing:.16em}
+  .info .ttl{
+    font-size:19px;line-height:1.28;letter-spacing:.01em;margin:9px 0 13px;
+    text-transform:none;
+  }
+  .info .rule{height:1px;background:rgba(244,244,241,.16);margin:13px 0}
+  .info .kv{display:flex;justify-content:flex-end;gap:11px;color:var(--dim);line-height:1.85}
+  .info .kv b{color:var(--ink);font-weight:400}
+  .info .blurb{margin-top:13px;color:var(--dim);line-height:1.68;text-align:right}
+  .info .none{color:var(--dimmer);font-style:italic}
+  .info .state{margin-top:14px;color:var(--acc)}
+
+  /* ---- gate ---- */
   .gate{
     position:fixed;inset:0;z-index:9;display:flex;align-items:center;justify-content:center;
-    background:rgba(10,11,12,.72);backdrop-filter:blur(6px);cursor:pointer;
-    transition:opacity .5s ease;
+    background:rgba(9,10,11,.74);backdrop-filter:blur(7px);cursor:pointer;transition:opacity .5s ease;
   }
   .gate.hide{opacity:0;pointer-events:none}
-  .gate .box{text-align:center;line-height:2}
-  .gate .big{font-size:15px;letter-spacing:.22em;margin-bottom:16px}
+  .gate .box{text-align:center;line-height:2.1}
+  .gate .big{font-size:16px;letter-spacing:.26em;margin-bottom:18px}
   .gate .k{color:var(--acc)}
-  .paused{
-    position:absolute;top:calc(50% - 92px);left:50%;transform:translateX(-50%);
-    color:var(--dim);opacity:0;transition:opacity .3s
-  }
+  .paused{position:absolute;top:calc(50% - 108px);left:50%;transform:translateX(-50%);color:var(--dim);opacity:0;transition:opacity .3s}
   .paused.on{opacity:1}
 </style>
 </head>
@@ -117,46 +143,63 @@
 <div class="wash"><div id="washA"></div><div id="washB"></div></div>
 <div class="scrim"></div>
 <canvas id="gl"></canvas>
-<div class="grain"></div>
+<iframe id="player" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>
+<div class="vig"></div>
+<div class="grain" id="grain"></div>
 
 <div class="hud">
-  <div class="tl">HARRISON SAITO<br/><span style="color:var(--dim)">HELIX / FLIGHT MODE</span></div>
+  <div class="tl">HARRISON SAITO<br/><span style="color:var(--dim)">RETURN TO SELF / CONTENT LIBRARY</span></div>
   <div class="tc">MARTIAL ARTS &amp; MENTORING<br/>SYDNEY / JAPAN</div>
   <div class="tr"><span id="clock">--:--</span><br/><span id="count">&nbsp;</span></div>
 
-  <div class="ret" id="ret"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
-  <div class="dot"></div>
-
-  <div class="paused" id="paused">[ PAUSED — CLICK TO RESUME ]</div>
-
-  <div class="tgt" id="tgt">
-    <div class="name" id="tgtName"></div>
-    <div class="sub"  id="tgtSub"></div>
-    <div class="go"   id="tgtGo">[ E ] ENGAGE</div>
+  <div class="retwrap">
+    <svg class="ring" id="ring" width="132" height="132">
+      <circle class="trk" cx="66" cy="66" r="60"></circle>
+      <circle class="bar" id="bar" cx="66" cy="66" r="60"></circle>
+    </svg>
+    <div class="ret" id="ret"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+    <div class="dot"></div>
   </div>
+  <div class="buf" id="buf">BUFFERING</div>
+  <div class="paused" id="paused">[ PAUSED — CLICK TO RESUME ]</div>
 
   <div class="index clickable" id="index"><div class="inner" id="indexInner"></div></div>
 
-  <div class="bl">
-    <span class="key">W A S D</span> / <span class="key">↑ ← ↓ →</span> &nbsp;THRUST<br/>
-    <span class="key">MOUSE</span> &nbsp;LOOK &nbsp;·&nbsp; <span class="key">R F</span> &nbsp;LIFT / DROP<br/>
-    <span class="key">SHIFT</span> &nbsp;BOOST &nbsp;·&nbsp; <span class="key">E</span> &nbsp;ENGAGE TARGET<br/>
-    <span class="key">TAB</span> &nbsp;NEXT &nbsp;·&nbsp; <span class="key">H</span> &nbsp;HOME &nbsp;·&nbsp; <span class="key">ESC</span> &nbsp;RELEASE
+  <div class="info" id="info">
+    <div class="slot" id="iSlot"></div>
+    <div class="ttl"  id="iTitle"></div>
+    <div class="rule"></div>
+    <div class="kv"><span>CATEGORY</span><b id="iKind"></b></div>
+    <div class="kv"><span>YEAR</span><b id="iYear"></b></div>
+    <div class="kv"><span>RUNTIME</span><b id="iDur"></b></div>
+    <div class="kv"><span>VIEWS</span><b id="iViews"></b></div>
+    <div class="kv"><span>FORM</span><b id="iForm"></b></div>
+    <div class="kv"><span>ID</span><b id="iId"></b></div>
+    <div class="rule"></div>
+    <div class="blurb" id="iBlurb"></div>
+    <div class="state" id="iState"></div>
   </div>
 
-  <div class="br">
+  <div class="bl">
+    <span class="key">W A S D</span> / <span class="key">↑ ← ↓ →</span> &nbsp;THRUST &nbsp;·&nbsp; <span class="key">MOUSE</span> &nbsp;LOOK<br/>
+    <span class="key">R F</span> &nbsp;LIFT / DROP &nbsp;·&nbsp; <span class="key">SHIFT</span> &nbsp;BOOST<br/>
+    <span class="key">E</span> &nbsp;ENGAGE &nbsp;·&nbsp; <span class="key">TAB</span> &nbsp;NEXT &nbsp;·&nbsp; <span class="key">H</span> &nbsp;HOME<br/>
+    <span class="key">HOLD INSIDE RANGE 3s</span> &nbsp;AUTO-PLAY &nbsp;·&nbsp; <span class="key">Q</span> &nbsp;STOP
+  </div>
+
+  <div class="brr">
     VEL <span id="tVel">0.00</span><br/>
     POS <span id="tPos">0, 0, 0</span><br/>
-    TGT <span id="tTgt">—</span><br/>
+    RNG <span id="tRng">—</span><br/>
     <span id="tMode">FREE FLIGHT</span>
   </div>
 </div>
 
 <div class="gate" id="gate">
   <div class="box">
-    <div class="big">HELIX FLIGHT</div>
+    <div class="big">RETURN TO SELF</div>
     <div><span class="k">CLICK</span> TO TAKE CONTROL</div>
-    <div style="color:var(--dim)">WASD / ARROWS TO FLY &nbsp;·&nbsp; MOUSE TO LOOK &nbsp;·&nbsp; E TO ENGAGE</div>
+    <div style="color:var(--dim)">WASD / ARROWS FLY &nbsp;·&nbsp; MOUSE LOOKS &nbsp;·&nbsp; HOLD ON A FILM TO PLAY IT</div>
   </div>
 </div>
 
@@ -171,22 +214,28 @@ const PROJECTS = await fetch("/helix-data.json").then(r => r.json());
 const N = PROJECTS.length;
 
 /* ------------------------------ constants -------------------------- */
-const RADIUS   = 3.35;
-const STEP     = 2.399;          // golden-ish angular step
-const DEPTH    = 4.6;            // z-gap between sheets
-const AR       = 16 / 9;
-const SEGS     = 34;
+const RADIUS    = 3.5;
+const STEP      = 2.399;
+const DEPTH     = 4.6;
+const AR        = 16 / 9;
+const SEGS      = 34;
 
-const ACCEL    = 26;             // thrust
-const BOOST    = 2.6;
-const DAMP     = 3.1;            // velocity damping (per second)
-const LOOK_SENS= 0.0022;
-const MAX_PITCH= Math.PI / 2 - 0.06;
+const ACCEL     = 26, BOOST = 2.7, DAMP = 3.1;
+const LOOK_SENS = 0.0022, MAX_PITCH = Math.PI/2 - 0.06;
 
-const AIM_CONE = 0.30;           // radians — target acquisition half-angle
-const AIM_RANGE= 42;             // max lock distance
-const VIEW_DIST= 3.5;            // where "engage" parks you, in front of a sheet
-const FADE_A   = 34, FADE_B = 58;// distance fade window
+const AIM_CONE  = 0.30;   // narrow cone for long-range lock
+const AIM_RANGE = 46;
+const LOCK_R    = 11;     // proximity sphere — inside this a wide cone locks
+const WIDE_CONE = 0.95;
+const NEAR_R    = 20;     // "approaching" ring state
+/* Several sheets sit inside LOCK_R at once (spacing 4.6 < radius 11), so a
+   pure best-score pick oscillates between neighbours and the dwell never
+   completes. The incumbent keeps the lock unless beaten by this margin. */
+const LOCK_HYST = 0.35;
+
+const DWELL_MS  = 3000;   // hold inside LOCK_R this long -> autoplay
+const VIEW_DIST = 3.5;
+const FADE_A    = 34, FADE_B = 60;
 
 /* ------------------------------- shaders --------------------------- */
 const VERT = /* glsl */`
@@ -198,7 +247,7 @@ const VERT = /* glsl */`
     vUv = uv;
     vec3 p = position;
     float nx = p.x / uSize.x, ny = p.y / uSize.y;
-    p.z += uBend * (nx * nx * 4.0 - 0.5) * uSize.x * 0.30;
+    p.z += uBend * (nx*nx*4.0 - 0.5) * uSize.x * 0.30;
     p.z += uWave * sin(ny * 3.14159 * 1.15) * uSize.x * 0.11;
     vEdge = abs(nx) * 2.0;
     gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
@@ -206,89 +255,185 @@ const VERT = /* glsl */`
 `;
 const FRAG = /* glsl */`
   uniform sampler2D uTex;
-  uniform float uActive, uOpacity;
+  uniform float uActive, uNear, uOpacity;
   uniform vec3  uAcc;
   varying vec2  vUv;
   varying float vEdge;
   void main(){
     vec4 c = texture2D(uTex, vUv);
     float g = dot(c.rgb, vec3(0.299, 0.587, 0.114));
-    vec3 grey = vec3(pow(g, 0.78) * 0.66 + 0.16);
-    vec3 live = c.rgb * 1.06;
-    vec3 col  = mix(grey, live, uActive);
-    // thin accent rim on the locked sheet
-    float rim = smoothstep(0.93, 1.0, vEdge) * uActive;
-    col = mix(col, uAcc, rim * 0.85);
-    float a = uOpacity * mix(0.86, 1.0, uActive);
+    vec3 grey = vec3(pow(g, 0.78) * 0.62 + 0.15);
+    vec3 live = c.rgb * 1.05;
+    // proximity gives a slight warm lift before full lock resolves it
+    vec3 col = mix(grey, grey * 1.20 + uAcc * 0.045, uNear);
+    col = mix(col, live, uActive);
+    float rim = smoothstep(0.92, 1.0, vEdge);
+    col = mix(col, uAcc, rim * (uActive * 0.85 + uNear * 0.22));
+    gl_FragColor = vec4(col, uOpacity * mix(0.86, 1.0, uActive));
+  }
+`;
+
+/* fullscreen passes */
+const FS_VERT = /* glsl */`
+  varying vec2 vUv;
+  void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }
+`;
+const BRIGHT_FRAG = /* glsl */`
+  uniform sampler2D uTex; uniform float uThresh, uKnee;
+  varying vec2 vUv;
+  void main(){
+    vec4 c = texture2D(uTex, vUv);
+    float l = dot(c.rgb, vec3(0.299,0.587,0.114));
+    float w = smoothstep(uThresh, uThresh + uKnee, l);
+    gl_FragColor = vec4(c.rgb * w, c.a * w);
+  }
+`;
+const BLUR_FRAG = /* glsl */`
+  uniform sampler2D uTex; uniform vec2 uDir;
+  varying vec2 vUv;
+  void main(){
+    // 9-tap gaussian
+    float w[5]; w[0]=0.2270; w[1]=0.1946; w[2]=0.1216; w[3]=0.0540; w[4]=0.0162;
+    vec4 s = texture2D(uTex, vUv) * w[0];
+    for (int i = 1; i < 5; i++){
+      vec2 o = uDir * float(i);
+      s += texture2D(uTex, vUv + o) * w[i];
+      s += texture2D(uTex, vUv - o) * w[i];
+    }
+    gl_FragColor = s;
+  }
+`;
+const COMP_FRAG = /* glsl */`
+  uniform sampler2D uScene, uBloom;
+  uniform float uBloomAmt, uAberr, uTime, uGrain;
+  varying vec2 vUv;
+
+  // ACES filmic approximation
+  vec3 aces(vec3 x){
+    return clamp((x*(2.51*x+0.03)) / (x*(2.43*x+0.59)+0.14), 0.0, 1.0);
+  }
+  float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+
+  void main(){
+    vec2 d = vUv - 0.5;
+    float r2 = dot(d, d);
+    // radial chromatic aberration, scales with speed
+    float k = uAberr * r2;
+    vec4 cr = texture2D(uScene, vUv - d * k);
+    vec4 cg = texture2D(uScene, vUv);
+    vec4 cb = texture2D(uScene, vUv + d * k);
+    vec3 col = vec3(cr.r, cg.g, cb.b);
+    float a  = max(max(cr.a, cg.a), cb.a);
+
+    vec4 bl = texture2D(uBloom, vUv);
+    col += bl.rgb * uBloomAmt;
+    a = clamp(a + dot(bl.rgb, vec3(0.333)) * uBloomAmt * 0.9, 0.0, 1.0);
+
+    col = aces(col);
+    float n = hash(vUv * vec2(1024.0, 768.0) + uTime) - 0.5;
+    col += n * uGrain;
+
     gl_FragColor = vec4(col, a);
   }
 `;
 
-/* ------------------------------- scene ----------------------------- */
+/* ------------------------------- renderer -------------------------- */
 const canvas   = document.getElementById("gl");
-const renderer = new THREE.WebGLRenderer({ canvas, antialias:true, alpha:true });
+const renderer = new THREE.WebGLRenderer({ canvas, antialias:true, alpha:true, premultipliedAlpha:false });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setClearColor(0x000000, 0);
 
 const scene  = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(58, 1, 0.1, 400);
+const camera = new THREE.PerspectiveCamera(58, 1, 0.1, 500);
 const ACC    = new THREE.Color("#ffb347");
+const ACCV   = new THREE.Vector3(ACC.r, ACC.g, ACC.b);
 
-/* starfield — pure parallax, sells the sense of speed */
+/* render targets + fullscreen quad rig */
+const rtOpts = { type: THREE.HalfFloatType, depthBuffer: true, stencilBuffer: false };
+let rtScene = new THREE.WebGLRenderTarget(1, 1, rtOpts);
+let rtA = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer:false, stencilBuffer:false });
+let rtB = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer:false, stencilBuffer:false });
+
+const fsScene = new THREE.Scene();
+const fsCam   = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+const fsQuad  = new THREE.Mesh(new THREE.PlaneGeometry(2, 2));
+fsQuad.frustumCulled = false;
+fsScene.add(fsQuad);
+
+const matBright = new THREE.ShaderMaterial({
+  vertexShader: FS_VERT, fragmentShader: BRIGHT_FRAG, transparent: true,
+  uniforms: { uTex:{value:null}, uThresh:{value:0.62}, uKnee:{value:0.26} },
+});
+const matBlur = new THREE.ShaderMaterial({
+  vertexShader: FS_VERT, fragmentShader: BLUR_FRAG, transparent: true,
+  uniforms: { uTex:{value:null}, uDir:{value:new THREE.Vector2()} },
+});
+const matComp = new THREE.ShaderMaterial({
+  vertexShader: FS_VERT, fragmentShader: COMP_FRAG, transparent: true,
+  uniforms: {
+    uScene:{value:null}, uBloom:{value:null},
+    uBloomAmt:{value:0.62}, uAberr:{value:0.0}, uTime:{value:0}, uGrain:{value:0.028},
+  },
+});
+function pass(mat, target){
+  fsQuad.material = mat;
+  renderer.setRenderTarget(target);
+  renderer.clear();
+  renderer.render(fsScene, fsCam);
+}
+
+/* starfield */
 {
-  const COUNT = 2600, pos = new Float32Array(COUNT * 3);
+  const COUNT = 3200, pos = new Float32Array(COUNT*3);
   for (let i = 0; i < COUNT; i++){
-    pos[i*3]   = (Math.random() - 0.5) * 150;
-    pos[i*3+1] = (Math.random() - 0.5) * 150;
-    pos[i*3+2] = -Math.random() * (N * DEPTH + 160) + 40;
+    pos[i*3]   = (Math.random()-0.5)*170;
+    pos[i*3+1] = (Math.random()-0.5)*170;
+    pos[i*3+2] = -Math.random()*(N*DEPTH + 190) + 40;
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
   scene.add(new THREE.Points(g, new THREE.PointsMaterial({
-    color: 0xffffff, size: 0.055, transparent: true, opacity: 0.42, sizeAttenuation: true,
+    color:0xffffff, size:0.06, transparent:true, opacity:0.44, sizeAttenuation:true,
   })));
 }
 
 const loader = new THREE.TextureLoader();
 function placeholder(i){
-  const c = document.createElement("canvas"); c.width = 320; c.height = 180;
-  const x = c.getContext("2d"), hue = (i * 47) % 360;
+  const c = document.createElement("canvas"); c.width=320; c.height=180;
+  const x = c.getContext("2d"), hue = (i*47)%360;
   const g = x.createLinearGradient(0,0,320,180);
-  g.addColorStop(0, `hsl(${hue} 38% 30%)`); g.addColorStop(1, `hsl(${(hue+60)%360} 32% 12%)`);
-  x.fillStyle = g; x.fillRect(0,0,320,180);
+  g.addColorStop(0,`hsl(${hue} 36% 28%)`); g.addColorStop(1,`hsl(${(hue+60)%360} 30% 11%)`);
+  x.fillStyle=g; x.fillRect(0,0,320,180);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 
 const items = [];
 for (let i = 0; i < N; i++){
-  const H = 1.62 + (i % 3) * 0.16, W = H * AR;
+  const H = 1.62 + (i%3)*0.16, W = H*AR;
   const mat = new THREE.ShaderMaterial({
-    vertexShader: VERT, fragmentShader: FRAG,
-    transparent: true, side: THREE.DoubleSide,
-    uniforms: {
-      uTex:{value:placeholder(i)}, uActive:{value:0}, uOpacity:{value:1},
-      uAcc:{value:new THREE.Vector3(ACC.r, ACC.g, ACC.b)},
+    vertexShader: VERT, fragmentShader: FRAG, transparent:true, side:THREE.DoubleSide,
+    uniforms:{
+      uTex:{value:placeholder(i)}, uActive:{value:0}, uNear:{value:0}, uOpacity:{value:1},
+      uAcc:{value:ACCV},
       uBend:{value:(i%2?1:-1)*(0.50+(i%4)*0.14)}, uWave:{value:(i%3?1:-1)*0.38},
       uSize:{value:new THREE.Vector2(W,H)},
     },
   });
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(W, H, SEGS, SEGS), mat);
-  const th = i * STEP;
-  mesh.position.set(Math.cos(th) * RADIUS, Math.sin(th) * RADIUS * 0.62, -i * DEPTH);
-  // angle each sheet back down the corridor so you meet it face-on
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(W,H,SEGS,SEGS), mat);
+  const th = i*STEP;
+  mesh.position.set(Math.cos(th)*RADIUS, Math.sin(th)*RADIUS*0.62, -i*DEPTH);
   mesh.lookAt(0, 0, mesh.position.z + 7.5);
-  mesh.rotateZ(Math.sin(th) * 0.06);
+  mesh.rotateZ(Math.sin(th)*0.06);
   scene.add(mesh);
+  items.push({ mesh, mat, act:0, near:0 });
 
-  items.push({ mesh, mat, act:0 });
   loader.load(PROJECTS[i].img, (t) => {
     t.colorSpace = THREE.SRGBColorSpace;
     t.anisotropy = renderer.capabilities.getMaxAnisotropy();
     mat.uniforms.uTex.value = t;
-    // Rebuild at the image's true aspect — Shorts are vertical, long-form 16:9.
-    // Normalise on area so a portrait sheet doesn't read as tiny next to a wide one.
+    // true aspect, area-normalised so portrait Shorts don't read as tiny
     const a  = (t.image?.width || 16) / (t.image?.height || 9);
-    const h2 = H * Math.sqrt(AR / a);
-    const w2 = h2 * a;
+    const h2 = H * Math.sqrt(AR / a), w2 = h2 * a;
     mesh.geometry.dispose();
     mesh.geometry = new THREE.PlaneGeometry(w2, h2, SEGS, SEGS);
     mat.uniforms.uSize.value.set(w2, h2);
@@ -297,21 +442,27 @@ for (let i = 0; i < N; i++){
 }
 
 /* ------------------------------ flight state ----------------------- */
-const HOME = new THREE.Vector3(0, 0, 9);
-const vel  = new THREE.Vector3();
+// Far enough back that spawn sits OUTSIDE LOCK_R — otherwise the nearest film
+// is already in range on load and would start playing on its own.
+const HOME = new THREE.Vector3(0, 0, 17);
+const vel = new THREE.Vector3();
 let yaw = 0, pitch = 0;
 camera.position.copy(HOME);
 
-let auto = null;            // {pos, yaw, pitch} while engaging
-let lockIdx = -1, curIdx = 0;
+let auto = null, lockIdx = -1, curIdx = 0;
+let dwellIdx = -1, dwell = 0, playing = -1;
+// dwell stays disarmed until the user actually takes control, so nothing
+// auto-plays behind the intro gate
+let armed = false;
 
 const keys = new Set();
 const MOVE = {
-  fwd:  ["keyw","arrowup"], back: ["keys","arrowdown"],
-  left: ["keya","arrowleft"], right:["keyd","arrowright"],
-  up:   ["keyr"], down: ["keyf"],
+  fwd:["keyw","arrowup"], back:["keys","arrowdown"],
+  left:["keya","arrowleft"], right:["keyd","arrowright"],
+  up:["keyr"], down:["keyf"],
 };
-const held = (list) => list.some(k => keys.has(k));
+const held = (l) => l.some(k => keys.has(k));
+const isThrust = (k) => Object.values(MOVE).some(l => l.includes(k));
 
 addEventListener("keydown", (e) => {
   const k = e.code.toLowerCase();
@@ -319,58 +470,61 @@ addEventListener("keydown", (e) => {
   keys.add(k);
   if (k === "keye" && lockIdx >= 0) engage(lockIdx);
   if (k === "tab") engage((curIdx + 1) % N);
-  if (k === "keyh") goHome();
-  if (k !== "escape") auto = auto && k === "keye" ? auto : (isThrust(k) ? null : auto);
+  if (k === "keyh"){ stopPlay(); goHome(); }
+  if (k === "keyq" || k === "escape") stopPlay();
+  if (isThrust(k)){ auto = null; if (playing >= 0) stopPlay(); }
 });
 addEventListener("keyup", (e) => keys.delete(e.code.toLowerCase()));
 addEventListener("blur", () => keys.clear());
 
-function isThrust(k){
-  return Object.values(MOVE).some(list => list.includes(k)) || k === "shiftleft" || k === "shiftright";
-}
-
 /* ------------------------------ pointer lock ----------------------- */
-const gate = document.getElementById("gate");
-const pausedEl = document.getElementById("paused");
-function requestLook(){ canvas.requestPointerLock?.(); }
-gate.addEventListener("click", () => { gate.classList.add("hide"); requestLook(); });
-canvas.addEventListener("click", requestLook);
+const gate = document.getElementById("gate"), pausedEl = document.getElementById("paused");
+const wantLook = () => { if (playing < 0) canvas.requestPointerLock?.(); };
+gate.addEventListener("click", () => { gate.classList.add("hide"); armed = true; wantLook(); });
+canvas.addEventListener("click", wantLook);
 document.addEventListener("pointerlockchange", () => {
   const on = document.pointerLockElement === canvas;
-  pausedEl.classList.toggle("on", !on && gate.classList.contains("hide"));
+  pausedEl.classList.toggle("on", !on && gate.classList.contains("hide") && playing < 0);
 });
 addEventListener("mousemove", (e) => {
   if (document.pointerLockElement !== canvas) return;
-  yaw   -= e.movementX * LOOK_SENS;
-  pitch -= e.movementY * LOOK_SENS;
-  pitch  = Math.max(-MAX_PITCH, Math.min(MAX_PITCH, pitch));
-  auto = null;                       // taking the stick cancels autopilot
+  yaw -= e.movementX * LOOK_SENS;
+  pitch = Math.max(-MAX_PITCH, Math.min(MAX_PITCH, pitch - e.movementY * LOOK_SENS));
+  auto = null;
 });
 
-/* ------------------------------ HUD -------------------------------- */
+/* ------------------------------ HUD refs --------------------------- */
 const el = {
   clock:document.getElementById("clock"), count:document.getElementById("count"),
-  ret:document.getElementById("ret"), tgt:document.getElementById("tgt"),
-  tgtName:document.getElementById("tgtName"), tgtSub:document.getElementById("tgtSub"),
+  ret:document.getElementById("ret"), ring:document.getElementById("ring"), bar:document.getElementById("bar"),
+  buf:document.getElementById("buf"),
   vel:document.getElementById("tVel"), pos:document.getElementById("tPos"),
-  tt:document.getElementById("tTgt"), mode:document.getElementById("tMode"),
+  rng:document.getElementById("tRng"), mode:document.getElementById("tMode"),
   index:document.getElementById("indexInner"),
+  info:document.getElementById("info"),
+  iSlot:document.getElementById("iSlot"), iTitle:document.getElementById("iTitle"),
+  iKind:document.getElementById("iKind"), iYear:document.getElementById("iYear"),
+  iDur:document.getElementById("iDur"),  iViews:document.getElementById("iViews"),
+  iForm:document.getElementById("iForm"), iId:document.getElementById("iId"),
+  iBlurb:document.getElementById("iBlurb"), iState:document.getElementById("iState"),
+  player:document.getElementById("player"), grain:document.getElementById("grain"),
 };
 el.count.textContent = `${N} FILMS`;
+
+const CIRC = 2 * Math.PI * 60;
+el.bar.style.strokeDasharray = String(CIRC);
+el.bar.style.strokeDashoffset = String(CIRC);
 
 const ROW_H = 17;
 PROJECTS.forEach((p, i) => {
   const d = document.createElement("div");
-  d.className = "it"; d.dataset.i = i;
-  d.innerHTML = `<span class="n">${String(i+1).padStart(2,"0")}</span>${p.title}`;
+  d.className = "it";
+  d.innerHTML = `<span class="n">${p.slot ? p.slot.replace(/^HS\s*/,"") : String(i+1).padStart(2,"0")}</span>${p.title}`;
   d.addEventListener("click", () => engage(i));
   el.index.appendChild(d);
 });
 const rows = [...el.index.children];
-// keep the locked row centred in the masked window
-function centreIndex(i){
-  el.index.style.transform = `translateY(${-(i * ROW_H + ROW_H / 2)}px)`;
-}
+const centreIndex = (i) => { el.index.style.transform = `translateY(${-(i*ROW_H + ROW_H/2)}px)`; };
 centreIndex(0);
 
 const washes = [document.getElementById("washA"), document.getElementById("washB")];
@@ -380,24 +534,85 @@ function paintWash(i){
   washIdx = i; washFlip ^= 1;
   washes[washFlip].style.backgroundImage = `url("${PROJECTS[i].img}")`;
   washes[washFlip].style.opacity = "1";
-  washes[washFlip ^ 1].style.opacity = "0";
+  washes[washFlip^1].style.opacity = "0";
 }
 
-setInterval(() => {
-  el.clock.textContent = new Date().toLocaleTimeString("en-GB", {hour:"2-digit",minute:"2-digit"});
-}, 20000);
-el.clock.textContent = new Date().toLocaleTimeString("en-GB", {hour:"2-digit",minute:"2-digit"});
+const tick = () => { el.clock.textContent = new Date().toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"}); };
+tick(); setInterval(tick, 20000);
 
-(() => { // grain
-  const c = document.createElement("canvas"); c.width = c.height = 140;
-  const x = c.getContext("2d"), d = x.createImageData(140,140);
+(() => { // static grain tile, animated by offsetting the layer
+  const c = document.createElement("canvas"); c.width = c.height = 150;
+  const x = c.getContext("2d"), d = x.createImageData(150,150);
   for (let i = 0; i < d.data.length; i += 4){
-    const v = 120 + Math.random()*135;
-    d.data[i]=d.data[i+1]=d.data[i+2]=v; d.data[i+3]=24;
+    const v = 118 + Math.random()*140;
+    d.data[i]=d.data[i+1]=d.data[i+2]=v; d.data[i+3]=26;
   }
   x.putImageData(d,0,0);
   document.documentElement.style.setProperty("--grain", `url(${c.toDataURL()})`);
 })();
+
+/* ------------------------------ info panel ------------------------- */
+function showInfo(i){
+  const p = PROJECTS[i];
+  el.iSlot.textContent  = p.slot || "UNCATALOGUED";
+  el.iTitle.textContent = p.full;
+  el.iKind.textContent  = p.kind;
+  el.iYear.textContent  = p.year || "—";
+  el.iDur.textContent   = p.duration || "—";
+  el.iViews.textContent = p.views || "—";
+  el.iForm.textContent  = p.form === "SHORT" ? "SHORT" : "LONG FORM";
+  el.iId.textContent    = p.id;
+  if (p.blurb){
+    el.iBlurb.textContent = p.blurb;
+    el.iBlurb.className = "blurb";
+  } else {
+    el.iBlurb.textContent = "Synopsis not set — add a “blurb” to this entry in helix-data.json.";
+    el.iBlurb.className = "blurb none";
+  }
+  el.info.classList.add("on");
+}
+const hideInfo = () => el.info.classList.remove("on");
+
+/* ------------------------------ playback --------------------------- */
+function startPlay(i){
+  if (playing === i) return;
+  playing = i;
+  dwell = 0;
+  engage(i);                                   // fly head-on first
+  document.exitPointerLock?.();                // hand the mouse to the player
+  el.player.src = `https://www.youtube.com/embed/${PROJECTS[i].id}`
+    + `?autoplay=1&rel=0&modestbranding=1&playsinline=1&iv_load_policy=3`;
+  el.player.classList.add("on");
+  el.buf.classList.remove("on");
+  el.ring.classList.remove("on");
+  el.iState.textContent = "▶ NOW PLAYING — [Q] STOP";
+}
+function stopPlay(){
+  if (playing < 0) return;
+  playing = -1; dwell = 0; dwellIdx = -1;
+  el.player.classList.remove("on");
+  el.player.src = "";                          // hard-stop audio
+  el.iState.textContent = "";
+}
+// keep the iframe glued to the sheet's projected footprint
+const corners = [new THREE.Vector3(),new THREE.Vector3(),new THREE.Vector3(),new THREE.Vector3()];
+function placePlayer(i){
+  const m = items[i].mesh;
+  m.geometry.computeBoundingBox();
+  const bb = m.geometry.boundingBox;
+  corners[0].set(bb.min.x, bb.min.y, 0); corners[1].set(bb.max.x, bb.min.y, 0);
+  corners[2].set(bb.min.x, bb.max.y, 0); corners[3].set(bb.max.x, bb.max.y, 0);
+  let x0=1e9, y0=1e9, x1=-1e9, y1=-1e9;
+  for (const c of corners){
+    c.applyMatrix4(m.matrixWorld).project(camera);
+    const sx = (c.x*0.5+0.5)*innerWidth, sy = (-c.y*0.5+0.5)*innerHeight;
+    x0=Math.min(x0,sx); x1=Math.max(x1,sx); y0=Math.min(y0,sy); y1=Math.max(y1,sy);
+  }
+  el.player.style.left   = `${Math.round(x0)}px`;
+  el.player.style.top    = `${Math.round(y0)}px`;
+  el.player.style.width  = `${Math.max(80, Math.round(x1-x0))}px`;
+  el.player.style.height = `${Math.max(60, Math.round(y1-y0))}px`;
+}
 
 /* ------------------------------ navigation ------------------------- */
 function poseFor(i){
@@ -407,32 +622,36 @@ function poseFor(i){
   const dir = m.position.clone().sub(pos).normalize();
   return { pos, yaw: Math.atan2(-dir.x, -dir.z), pitch: Math.asin(THREE.MathUtils.clamp(dir.y,-1,1)) };
 }
-function engage(i){ curIdx = i; auto = poseFor(i); }
-function goHome(){
-  auto = { pos: HOME.clone(), yaw: 0, pitch: 0 };
-}
-
+const engage = (i) => { curIdx = i; auto = poseFor(i); };
+const goHome = () => { auto = { pos: HOME.clone(), yaw:0, pitch:0 }; };
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
-function angLerp(a, b, t){ return a + wrap(b - a) * t; }
+const angLerp = (a,b,t) => a + wrap(b-a)*t;
 
 /* ------------------------------- resize ---------------------------- */
 function layout(){
-  renderer.setSize(innerWidth, innerHeight, false);
-  camera.aspect = innerWidth / innerHeight;
-  camera.updateProjectionMatrix();
+  const w = innerWidth, h = innerHeight, dpr = renderer.getPixelRatio();
+  renderer.setSize(w, h, false);
+  camera.aspect = w/h; camera.updateProjectionMatrix();
+  rtScene.setSize(w*dpr, h*dpr);
+  rtA.setSize(Math.max(1, (w*dpr)>>1), Math.max(1, (h*dpr)>>1));
+  rtB.setSize(Math.max(1, (w*dpr)>>1), Math.max(1, (h*dpr)>>1));
 }
 addEventListener("resize", layout); layout();
 
 /* -------------------------------- loop ----------------------------- */
 const fwdV = new THREE.Vector3(), rightV = new THREE.Vector3(), upV = new THREE.Vector3(0,1,0);
-const acc  = new THREE.Vector3(), toItem = new THREE.Vector3();
-let last = performance.now();
+const acc = new THREE.Vector3(), toItem = new THREE.Vector3();
+let last = performance.now(), tSec = 0;
 
 function frame(now){
-  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  // raw = true elapsed, for wall-clock timers (the dwell must mean 3 real seconds).
+  // dt  = clamped, for physics stability. Accumulating dwell from the clamped
+  // value made "3 seconds" stretch to 6+ whenever the frame rate dipped below 20fps.
+  const raw = (now - last) / 1000;
+  const dt  = Math.min(0.05, raw);
+  last = now; tSec += dt;
 
   if (auto){
-    // autopilot: ease pose, hand back control on arrival
     camera.position.lerp(auto.pos, 1 - Math.pow(0.0016, dt));
     yaw   = angLerp(yaw,   auto.yaw,   1 - Math.pow(0.0022, dt));
     pitch = angLerp(pitch, auto.pitch, 1 - Math.pow(0.0022, dt));
@@ -450,69 +669,135 @@ function frame(now){
     if (held(MOVE.up))    acc.add(upV);
     if (held(MOVE.down))  acc.sub(upV);
     if (acc.lengthSq() > 0){
-      const boost = (keys.has("shiftleft") || keys.has("shiftright")) ? BOOST : 1;
-      acc.normalize().multiplyScalar(ACCEL * boost);
-      vel.addScaledVector(acc, dt);
+      const b = (keys.has("shiftleft") || keys.has("shiftright")) ? BOOST : 1;
+      vel.addScaledVector(acc.normalize().multiplyScalar(ACCEL*b), dt);
     }
-    vel.multiplyScalar(Math.pow(1 / (1 + DAMP), dt));
+    vel.multiplyScalar(Math.pow(1/(1+DAMP), dt));
     camera.position.addScaledVector(vel, dt);
   }
   camera.rotation.set(pitch, yaw, 0, "YXZ");
 
-  /* ---- target acquisition: tightest angle inside the aim cone ---- */
+  /* ---- lock: narrow cone at range, OR wide cone inside the radius ---- */
   fwdV.set(0,0,-1).applyEuler(camera.rotation);
-  let bestI = -1, bestScore = Infinity;
+  let bestI = -1, bestScore = Infinity, bestDist = 0;
+  let incScore = Infinity, incDist = 0;               // incumbent = currently locked
   for (let i = 0; i < N; i++){
     toItem.copy(items[i].mesh.position).sub(camera.position);
     const dist = toItem.length();
     if (dist > AIM_RANGE) continue;
     const ang = Math.acos(THREE.MathUtils.clamp(toItem.normalize().dot(fwdV), -1, 1));
-    if (ang > AIM_CONE) continue;
-    const score = ang + dist * 0.004;        // prefer centred, then near
-    if (score < bestScore){ bestScore = score; bestI = i; }
+    const inProx = dist < LOCK_R && ang < WIDE_CONE;
+    const inAim  = ang < AIM_CONE;
+    if (!inProx && !inAim) continue;
+    const score = ang + dist*0.004 - (inProx ? 0.5 : 0);   // proximity wins ties
+    if (i === lockIdx){ incScore = score; incDist = dist; }
+    if (score < bestScore){ bestScore = score; bestI = i; bestDist = dist; }
   }
-  if (bestI !== lockIdx){
-    lockIdx = bestI;
+
+  // sticky: hold the incumbent unless a challenger clearly beats it
+  let chosen = bestI, chosenDist = bestDist;
+  if (lockIdx >= 0 && incScore < Infinity && bestScore > incScore - LOCK_HYST){
+    chosen = lockIdx; chosenDist = incDist;
+  }
+
+  if (chosen !== lockIdx){
+    lockIdx = chosen;
     el.ret.classList.toggle("lock", lockIdx >= 0);
-    el.tgt.classList.toggle("on", lockIdx >= 0);
     if (lockIdx >= 0){
-      const p = PROJECTS[lockIdx];
       curIdx = lockIdx;
-      el.tgtName.textContent = p.title;
-      el.tgtSub.textContent  = `${p.kind} · ${p.year}${p.duration ? " · " + p.duration : ""}`;
-      el.tt.textContent = String(lockIdx + 1).padStart(2, "0");
       paintWash(lockIdx);
-      rows.forEach((r, i) => r.classList.toggle("cur", i === lockIdx));
+      showInfo(lockIdx);
+      rows.forEach((r,i) => r.classList.toggle("cur", i === lockIdx));
       centreIndex(lockIdx);
-    } else {
-      el.tt.textContent = "—";
+    } else if (playing < 0){
+      hideInfo();
     }
   }
 
-  /* ---- per-sheet shading + distance fade ---- */
+  /* ---- dwell: only accumulates inside the proximity radius ---- */
+  const inRange = lockIdx >= 0 && chosenDist < LOCK_R;
+  el.rng.textContent = lockIdx >= 0 ? `${chosenDist.toFixed(1)} ${inRange ? "IN RANGE" : "TRACKING"}` : "—";
+
+  if (armed && playing < 0 && inRange){
+    if (lockIdx !== dwellIdx){ dwellIdx = lockIdx; dwell = 0; }
+    dwell += raw * 1000;
+    const t = Math.min(1, dwell / DWELL_MS);
+    el.ring.classList.add("on");
+    el.bar.style.strokeDashoffset = String(CIRC * (1 - t));
+    el.buf.classList.add("on");
+    el.buf.textContent = t < 1 ? `BUFFERING ${Math.round(t*100)}%` : "STARTING";
+    // always reflect the true state — gating this on !auto left a stale
+    // "MOVE CLOSER" showing while the ring was visibly at 99%
+    el.iState.textContent = `HOLD ${Math.max(0,(DWELL_MS - dwell)/1000).toFixed(1)}s TO PLAY`;
+    if (dwell >= DWELL_MS) startPlay(lockIdx);
+  } else if (playing < 0){
+    // decay rather than snap to zero, so a momentary wobble out of range
+    // doesn't throw away the progress the user already earned
+    dwell = Math.max(0, dwell - raw * 1000 * 2.5);
+    if (dwell === 0) dwellIdx = -1;
+    const t = dwell / DWELL_MS;
+    el.ring.classList.toggle("on", dwell > 0);
+    el.buf.classList.remove("on");
+    el.bar.style.strokeDashoffset = String(CIRC * (1 - t));
+    if (lockIdx >= 0) el.iState.textContent = "MOVE CLOSER TO PLAY";
+    else el.iState.textContent = "";
+  }
+
+  el.ret.classList.toggle("near", lockIdx >= 0 && !inRange);
+
+  /* ---- per-sheet shading ---- */
   for (let i = 0; i < N; i++){
     const it = items[i];
-    const want = i === lockIdx ? 1 : 0;
-    it.act += (want - it.act) * (1 - Math.pow(0.004, dt));
-    it.mat.uniforms.uActive.value = it.act;
-
     const d = it.mesh.position.distanceTo(camera.position);
-    const fade = 1 - THREE.MathUtils.clamp((d - FADE_A) / (FADE_B - FADE_A), 0, 1);
-    it.mat.uniforms.uOpacity.value = fade;
+    const wantAct  = i === lockIdx ? 1 : 0;
+    const wantNear = d < NEAR_R && i !== lockIdx ? 1 - d / NEAR_R : 0;
+    it.act  += (wantAct  - it.act ) * (1 - Math.pow(0.004, dt));
+    it.near += (wantNear - it.near) * (1 - Math.pow(0.05, dt));
+    it.mat.uniforms.uActive.value = it.act;
+    it.mat.uniforms.uNear.value   = it.near;
+    const fade = 1 - THREE.MathUtils.clamp((d - FADE_A)/(FADE_B - FADE_A), 0, 1);
+    // hide the sheet the iframe is standing in for
+    it.mat.uniforms.uOpacity.value = (playing === i) ? 0 : fade;
     it.mesh.scale.setScalar(1 + it.act * 0.10);
   }
 
-  el.vel.textContent  = vel.length().toFixed(2);
-  el.pos.textContent  = `${camera.position.x.toFixed(1)}, ${camera.position.y.toFixed(1)}, ${camera.position.z.toFixed(1)}`;
-  el.mode.textContent = auto ? "AUTOPILOT" : "FREE FLIGHT";
+  if (playing >= 0) placePlayer(playing);
 
+  const spd = vel.length();
+  el.vel.textContent  = spd.toFixed(2);
+  el.pos.textContent  = `${camera.position.x.toFixed(1)}, ${camera.position.y.toFixed(1)}, ${camera.position.z.toFixed(1)}`;
+  el.mode.textContent = playing >= 0 ? "PLAYBACK" : (auto ? "AUTOPILOT" : "FREE FLIGHT");
+  el.grain.style.transform = `translate(${(tSec*37)%50}px, ${(tSec*23)%50}px)`;
+
+  /* ---- render: scene -> bright -> blur H -> blur V -> composite ---- */
+  renderer.setRenderTarget(rtScene);
+  renderer.clear();
   renderer.render(scene, camera);
+
+  matBright.uniforms.uTex.value = rtScene.texture;
+  pass(matBright, rtA);
+  matBlur.uniforms.uTex.value = rtA.texture;
+  matBlur.uniforms.uDir.value.set(1.4 / rtA.width, 0);
+  pass(matBlur, rtB);
+  matBlur.uniforms.uTex.value = rtB.texture;
+  matBlur.uniforms.uDir.value.set(0, 1.4 / rtA.height);
+  pass(matBlur, rtA);
+
+  matComp.uniforms.uScene.value = rtScene.texture;
+  matComp.uniforms.uBloom.value = rtA.texture;
+  matComp.uniforms.uAberr.value = 0.012 + Math.min(spd, 14) * 0.0055;  // speed-reactive
+  matComp.uniforms.uTime.value  = tSec;
+  pass(matComp, null);
+
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
 
-// debug hook for automated checks
-window.__helix = { camera, engage, goHome, keys, items, get lock(){ return lockIdx; } };
+window.__helix = {
+  camera, engage, goHome, startPlay, stopPlay, items, keys,
+  get lock(){ return lockIdx; }, get playing(){ return playing; }, get dwell(){ return dwell; },
+  set dwellMs(v){ dwell = v; },
+};
 </script>
 </body>
 </html>
